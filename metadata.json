@@ -1,0 +1,6 @@
+{
+  "name": "NixPenChart",
+  "description": "A professional-grade Electronic Medical Record (EMR) dashboard for healthcare providers, featuring patient history, integrated imaging, and queue management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
