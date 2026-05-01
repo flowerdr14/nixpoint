@@ -189,6 +189,7 @@ export default function App() {
   const [rightTab, setRightTab] = useState('대기');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDate, setSelectedDate] = useState(dateStr);
+  const [isSaved, setIsSaved] = useState(false);
 
   // Persistence logic
   const [waitingList, setWaitingList] = useState<Patient[]>(() => {
@@ -241,11 +242,16 @@ export default function App() {
     const matchSearch = p.name.includes(searchTerm) || p.chartNo.includes(searchTerm);
     const matchDate = p.regDate === selectedDate;
     
-    let matchTab = true;
-    if (rightTab === '대기') {
-        matchTab = p.status === '대기' || p.status === '진료중';
-    } else {
-        matchTab = p.status === rightTab;
+    let matchTab = false;
+    if (rightTab === '진료') {
+        matchTab = p.id === selectedPatientId;
+    } else if (rightTab === '대기') {
+        // 대기 탭: 현재 선택된 환자를 제외한 모든 대기 환자
+        matchTab = p.id !== selectedPatientId && p.status === '대기';
+    } else if (rightTab === '퇴원') {
+        matchTab = p.status === '퇴원';
+    } else if (rightTab === '예약') {
+        matchTab = p.status === '예약';
     }
 
     return matchSearch && matchDate && matchTab;
@@ -279,6 +285,34 @@ export default function App() {
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [waitingList.length, newPatient]);
+
+  const handleSave = () => {
+    setIsSaved(true);
+    alert('진료 기록이 성공적으로 저장되었습니다.');
+  };
+
+  const handleOrder = () => {
+    if (!selectedPatientId) {
+      alert('퇴원 처리할 환자를 선택해주세요.');
+      return;
+    }
+    
+    if (!isSaved) {
+      if (!confirm('진료 기록이 아직 저장되지 않았습니다.\n저장 처리 후 처방 지시를 진행하시겠습니까?')) {
+        return;
+      }
+    }
+    
+    setWaitingList(prev => prev.map(p => 
+      p.id === selectedPatientId ? { ...p, status: '퇴원' } : p
+    ));
+    
+    const name = selectedPatient?.name || '환자';
+    setRightTab('퇴원');
+    alert(`${name} 환자의 처방 지시가 완료되어 퇴원 처리되었습니다.`);
+    setIsSaved(false);
+    setSelectedPatientId(''); // Clear selection after discharge to reflect Examination tab changes
+  };
 
   const handleAddPatient = () => {
     if (!newPatient.name) return;
@@ -426,45 +460,45 @@ export default function App() {
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-[#D4D0C8] border-2 border-white shadow-[2px_2px_10px_rgba(0,0,0,0.5)] w-80"
+              className="bg-[#D4D0C8] border-2 border-white shadow-[2px_2px_10px_rgba(0,0,0,0.5)] w-[550px] min-h-[450px]"
             >
-              <div className="bg-[#000080] text-white flex items-center justify-between px-2 py-0.5">
-                <span className="text-[11px] font-bold">신환 접수 등록</span>
-                <button onClick={() => setIsNewPatientModalOpen(false)} className="w-4 h-4 bg-[#D4D0C8] border border-white text-black text-[10px] flex items-center justify-center font-bold">×</button>
+              <div className="bg-[#000080] text-white flex items-center justify-between px-2 py-1">
+                <span className="text-[12px] font-bold">신환 접수 등록</span>
+                <button onClick={() => setIsNewPatientModalOpen(false)} className="w-5 h-5 bg-[#D4D0C8] border border-white text-black text-[12px] flex items-center justify-center font-bold">×</button>
               </div>
-              <div className="p-3 space-y-2">
-                <div className="grid grid-cols-2 gap-x-4 gap-y-2">
-                  <div className="flex items-center gap-2 text-[10px] font-bold">
+              <div className="p-6 space-y-4">
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3 font-medium">
+                  <div className="flex items-center gap-2 text-[12px] font-bold">
                     <span className="w-16">성 명:</span>
                     <input 
-                      className="flex-1 border-2 border-[#808080] border-t-white border-l-white bg-white outline-none px-1 h-5"
+                      className="flex-1 border-2 border-[#808080] border-t-white border-l-white bg-white outline-none px-2 h-7"
                       value={newPatient.name}
                       onChange={e => setNewPatient({...newPatient, name: e.target.value})}
                     />
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <div className="flex items-center gap-2 text-[12px] font-bold">
                     <span className="w-16">성 별:</span>
-                    <div className="flex gap-2">
+                    <div className="flex gap-4">
                       <label className="flex items-center gap-1 cursor-pointer">
-                        <input type="radio" name="gender" checked={newPatient.gender === '남'} onChange={() => setNewPatient({...newPatient, gender: '남'})} /> 남
+                        <input type="radio" name="gender" checked={newPatient.gender === '남'} onChange={() => setNewPatient({...newPatient, gender: '남'})} className="w-4 h-4" /> 남
                       </label>
                       <label className="flex items-center gap-1 cursor-pointer">
-                        <input type="radio" name="gender" checked={newPatient.gender === '여'} onChange={() => setNewPatient({...newPatient, gender: '여'})} /> 여
+                        <input type="radio" name="gender" checked={newPatient.gender === '여'} onChange={() => setNewPatient({...newPatient, gender: '여'})} className="w-4 h-4" /> 여
                       </label>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <div className="flex items-center gap-2 text-[12px] font-bold">
                     <span className="w-16">나 이:</span>
                     <input 
-                      className="flex-1 border-2 border-[#808080] border-t-white border-l-white bg-white outline-none px-1 h-5"
+                      className="flex-1 border-2 border-[#808080] border-t-white border-l-white bg-white outline-none px-2 h-7"
                       value={newPatient.age}
                       onChange={e => setNewPatient({...newPatient, age: e.target.value})}
                     />
                   </div>
-                  <div className="flex items-center gap-2 text-[10px] font-bold">
+                  <div className="flex items-center gap-2 text-[12px] font-bold">
                     <span className="w-16">생년월일:</span>
                     <input 
-                      className="flex-1 border-2 border-[#808080] border-t-white border-l-white bg-white outline-none px-1 h-5"
+                      className="flex-1 border-2 border-[#808080] border-t-white border-l-white bg-white outline-none px-2 h-7"
                       placeholder="YYYYMMDD"
                       value={newPatient.birthDate}
                       onChange={e => setNewPatient({...newPatient, birthDate: e.target.value})}
@@ -1090,7 +1124,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-[1px] p-[1px] bg-[#808080] border border-[#808080] mt-1 shadow-[inset_1px_1px_0px_white]">
-            {['대기', '수납', '청구', '예약'].map(tab => (
+            {['대기', '퇴원', '예약', '진료'].map(tab => (
               <button 
                 key={tab} 
                 className={`flex-1 text-[10px] font-bold py-0.5 border shadow-[inset_1px_1px_0px_white] ${rightTab === tab ? 'bg-blue-800 text-white border-blue-900' : 'bg-[#D4D0C8] text-black border-white'}`}
@@ -1184,17 +1218,22 @@ export default function App() {
           <WinButton className="w-[75px] h-[35px] !rounded-[5px] !border-[4px] !text-[12px] ![border-style:groove]">약속입력</WinButton>
           <WinButton className="w-[75px] h-[35px] !text-[13px] !rounded-[5px] ![border-style:groove] !border-[4px]" onClick={() => setRightTab('예약')}>예약F2</WinButton>
           <WinButton className="w-[75px] h-[35px] !rounded-[5px] !border-[4px] ![border-style:groove] !text-[13px]">집계F3</WinButton>
-          <WinButton className="text-blue-800 bg-[#E8F1FF] ![border-style:groove] !border-[4px] !rounded-[5px] w-[75px] h-[35px] !text-[14px]" onClick={() => alert('저장되었습니다.')}>저장Ins</WinButton>
+          <WinButton className="text-blue-800 bg-[#E8F1FF] ![border-style:groove] !border-[4px] !rounded-[5px] w-[75px] h-[35px] !text-[14px]" onClick={handleSave}>저장Ins</WinButton>
           <WinButton className="![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px] w-[75px] h-[35px]" onClick={() => setTopTab('신상')}>신상F1</WinButton>
           <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => setRightTab('대기')}>대기F5</WinButton>
           <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]">화상F6</WinButton>
           <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => setIsNewPatientModalOpen(true)}>접수F7</WinButton>
           <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]">백신F8</WinButton>
-          <div className="bg-teal-700 text-white px-3 py-1 font-bold text-[14px] border-[4px] border-[#808080] [border-style:groove] shadow-md cursor-pointer active:translate-y-[1px] w-[75px] h-[35px] flex items-center justify-center">지 시</div>
+          <div 
+            className="bg-teal-700 text-white px-3 py-1 font-bold text-[14px] border-[4px] border-[#808080] [border-style:groove] shadow-md cursor-pointer active:translate-y-[1px] w-[75px] h-[35px] flex items-center justify-center"
+            onClick={handleOrder}
+          >
+            지 시
+          </div>
           <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[13px]" onClick={() => setTopTab('기초검사')}>검사F10</WinButton>
-          <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => alert('청구 기능이 수행되었습니다.')}>입원F11</WinButton>
-          <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => setRightTab('청구')}>청구</WinButton>
-          <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => setRightTab('수납')}>수납</WinButton>
+          <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => alert('입원 기능이 수행되었습니다.')}>입원F11</WinButton>
+          <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => setRightTab('퇴원')}>퇴원</WinButton>
+          <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => setRightTab('진료')}>진료</WinButton>
           <WinButton className="w-[75px] h-[35px] ![border-style:groove] !border-[4px] !rounded-[5px] !text-[14px]" onClick={() => window.close()}>종료Esc</WinButton>
         </div>
         <div className="ml-auto font-mono text-[10px] flex gap-3 text-gray-800 font-bold bg-white/50 px-2 border border-gray-400 items-center">
